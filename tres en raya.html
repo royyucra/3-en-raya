@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Tres en Raya · Minimax IA</title>
+    <style>
+        /* RESET y variables globales para asegurar colores visibles y marco definido */
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(145deg, #1a2a3a 0%, #0f1a24 100%);
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 24px 16px;
+        }
+
+        /* MARCO PRINCIPAL: contenedor con borde sólido, sombra y fondo definido */
+        .game-frame {
+            max-width: 500px;
+            width: 100%;
+            background: rgba(25, 35, 45, 0.85);
+            backdrop-filter: blur(2px);
+            border-radius: 48px 32px 48px 32px;
+            border: 2px solid rgba(210, 180, 140, 0.7);
+            box-shadow: 0 25px 40px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.1);
+            padding: 20px 20px 28px;
+            transition: all 0.2s;
+        }
+
+        /* Toda la tipografía sobre fondo oscuro pero contrastada */
+        h1, .status-badge, .score-label, .score-val, .mode-tab, .btn-main, select, span, div {
+            color: #f0ede8;
+        }
+
+        h1 {
+            font-weight: 600;
+            letter-spacing: -0.3px;
+            background: linear-gradient(135deg, #f9e0a0, #e0b87a);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 2px 3px rgba(0,0,0,0.2);
+        }
+
+        /* Tablero y celdas con estilo premium */
+        .cell {
+            width: 100px;
+            height: 100px;
+            cursor: pointer;
+            background: #1e2e3a;
+            border: 2px solid #d9b48b;
+            border-radius: 24px;
+            font-size: 3rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.18s ease;
+            color: #efe3cb;
+            box-shadow: 0 6px 0 #0a1219;
+        }
+
+        .cell:hover:not(.taken) {
+            background: #2c4152;
+            border-color: #f3c58f;
+            transform: scale(0.97);
+            box-shadow: 0 2px 0 #0a1219;
+        }
+
+        .cell.taken {
+            cursor: default;
+            box-shadow: 0 2px 0 #0a1219;
+        }
+
+        .cell.x-cell {
+            color: #b6e56a;
+            text-shadow: 0 0 5px #568f1a;
+        }
+
+        .cell.o-cell {
+            color: #ff9f6e;
+            text-shadow: 0 0 5px #b6491c;
+        }
+
+        .cell.win-cell {
+            background: #3f7343;
+            border-color: #ffd966;
+            box-shadow: 0 0 0 2px #ffd966 inset, 0 4px 8px black;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            max-width: 340px;
+            margin: 8px auto;
+            justify-items: center;
+            align-items: center;
+        }
+
+        /* Badges luminosos */
+        .status-badge {
+            display: inline-block;
+            padding: 8px 24px;
+            border-radius: 60px;
+            font-size: 1rem;
+            font-weight: 600;
+            margin: 12px 0;
+            background: #1f3b47;
+            border: 1px solid #e1b27c;
+            backdrop-filter: blur(2px);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+
+        .badge-playing {
+            background: #2c5a6e;
+            color: #ffecb3;
+        }
+
+        .badge-win {
+            background: #4c8b4c;
+            color: #fff2cf;
+        }
+
+        .badge-draw {
+            background: #646c5f;
+            color: #f2e5c2;
+        }
+
+        /* Cajas de puntuación elegantes */
+        .score-box {
+            background: #131f29;
+            border-radius: 28px;
+            padding: 8px 16px;
+            text-align: center;
+            min-width: 85px;
+            border: 1px solid #c6a15b;
+            box-shadow: inset 0 1px 2px #2f444e, 0 5px 8px #00000030;
+        }
+
+        .score-label {
+            font-size: 13px;
+            letter-spacing: 1px;
+            font-weight: 500;
+            color: #e6cca2;
+        }
+
+        .score-val {
+            font-size: 26px;
+            font-weight: 700;
+            color: #f5deab;
+        }
+
+        /* Botones y selects */
+        .btn-main {
+            padding: 8px 22px;
+            border-radius: 40px;
+            border: 1px solid #dbb87a;
+            background: rgba(30, 40, 48, 0.9);
+            color: #ffe2b5;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.1s linear;
+            backdrop-filter: blur(4px);
+        }
+
+        .btn-main:hover {
+            background: #3f5a68;
+            border-color: #ffcd8a;
+            color: white;
+            transform: scale(0.96);
+        }
+
+        select {
+            padding: 6px 14px;
+            border-radius: 40px;
+            border: 1px solid #c8a15e;
+            background: #1b2c36;
+            color: #f3e6cf;
+            font-weight: 500;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .mode-tab {
+            padding: 6px 20px;
+            border-radius: 40px;
+            border: 1px solid #cfa668;
+            background: #1d2f3a;
+            color: #ddcca8;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+
+        .mode-tab.active {
+            background: #cc9f5c;
+            color: #121f26;
+            border-color: #ebc282;
+            box-shadow: inset 0 0 4px #ffe3ab;
+        }
+
+        /* minimax info mejor legible */
+        #mmInfo {
+            background: #0e1a22aa;
+            border-radius: 24px;
+            padding: 10px 14px;
+            font-family: monospace;
+            font-size: 12px;
+            border-left: 4px solid #e2ae6a;
+            backdrop-filter: blur(4px);
+        }
+
+        @media (max-width: 460px) {
+            .cell {
+                width: 85px;
+                height: 85px;
+                font-size: 2.5rem;
+                border-radius: 20px;
+            }
+            .board {
+                gap: 10px;
+            }
+            .score-box {
+                min-width: 70px;
+                padding: 4px 10px;
+            }
+            .game-frame {
+                padding: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="game-frame">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+        <h1 style="margin:0; font-size:22px;">✧ TRES EN RAYA ✧</h1>
+        <div style="display:flex; gap:8px;">
+            <button class="mode-tab active" id="btnVsAI" onclick="setMode('ai')">🤖 vs IA</button>
+            <button class="mode-tab" id="btnVsP" onclick="setMode('pvp')">👥 2 Jugadores</button>
+        </div>
+    </div>
+
+    <div style="display:flex; gap:12px; align-items:center; margin-bottom:20px; flex-wrap:wrap; justify-content:center;" id="diffRow">
+        <span style="font-size:13px; font-weight:500;">🎲 Dificultad:</span>
+        <select id="diffSel" onchange="resetGame()">
+            <option value="easy">🍃 Fácil (random)</option>
+            <option value="medium">⚙️ Media (híbrido)</option>
+            <option value="hard" selected>🔥 Difícil (Minimax puro)</option>
+        </select>
+        <span style="font-size:13px; font-weight:500;">👤 Juego como:</span>
+        <select id="playerSel" onchange="resetGame()">
+            <option value="X">❌ X (primero)</option>
+            <option value="O">⭕ O (segundo)</option>
+        </select>
+    </div>
+
+    <div style="display:flex; justify-content:center;">
+        <span class="status-badge badge-playing" id="statusBadge">Turno de X</span>
+    </div>
+
+    <div class="board" id="board"></div>
+
+    <div style="display:flex; justify-content:center; gap:18px; margin-top:24px;">
+        <div class="score-box"><div class="score-label">❌ X</div><div class="score-val" id="scoreX">0</div></div>
+        <div class="score-box"><div class="score-label">🤝 Empates</div><div class="score-val" id="scoreDraw">0</div></div>
+        <div class="score-box"><div class="score-label">⭕ O</div><div class="score-val" id="scoreO">0</div></div>
+    </div>
+
+    <div style="display:flex; justify-content:center; gap:14px; margin:22px 0 12px;">
+        <button class="btn-main" onclick="resetGame()">🔄 Nueva partida</button>
+        <button class="btn-main" onclick="resetScores()">🏆 Reiniciar marcador</button>
+    </div>
+
+    <div style="border-radius: 24px; background: #07131e70; padding: 10px 14px; margin-top: 8px;">
+        <div style="font-size:12px; font-weight:600; margin-bottom:6px; display:flex; gap:8px; align-items:center;">
+            <span>🧠 ÁRBOL MINIMAX (último movimiento IA)</span>
+        </div>
+        <div id="mmInfo" style="font-size:12px; line-height:1.5;">⚡ Esperando movimiento de la IA...</div>
+    </div>
+</div>
+
+<script>
+    // ---------- CONSTANTES DEL JUEGO ----------
+    const WIN_LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    let board = Array(9).fill(null);
+    let currentPlayer = 'X';
+    let gameOver = false;
+    let scores = { X: 0, O: 0, draw: 0 };
+    let mode = 'ai';      // 'ai' o 'pvp'
+    let humanPlayer = 'X'; // si es vs IA, qué ficha maneja el humano
+
+    // Referencias DOM
+    const boardContainer = document.getElementById('board');
+    const statusBadge = document.getElementById('statusBadge');
+    const scoreXSpan = document.getElementById('scoreX');
+    const scoreOSpan = document.getElementById('scoreO');
+    const scoreDrawSpan = document.getElementById('scoreDraw');
+    const diffRow = document.getElementById('diffRow');
+    const mmInfoDiv = document.getElementById('mmInfo');
+
+    // funciones auxiliares de UI
+    function updateScoreUI() {
+        scoreXSpan.textContent = scores.X;
+        scoreOSpan.textContent = scores.O;
+        scoreDrawSpan.textContent = scores.draw;
+    }
+
+    function updateStatus(text, className) {
+        statusBadge.textContent = text;
+        statusBadge.className = `status-badge ${className}`;
+    }
+
+    // Obtener línea ganadora (para resaltar)
+    function getWinLine(boardArr) {
+        for (const line of WIN_LINES) {
+            const [a,b,c] = line;
+            if (boardArr[a] && boardArr[a] === boardArr[b] && boardArr[a] === boardArr[c]) return line;
+        }
+        return null;
+    }
+
+    function getWinner(boardArr) {
+        const line = getWinLine(boardArr);
+        if (line) return boardArr[line[0]];
+        return null;
+    }
+
+    function isBoardFull(boardArr) {
+        return boardArr.every(cell => cell !== null);
+    }
+
+    // Renderizar tablero con resaltado de celdas ganadoras
+    function renderBoard() {
+        if (!boardContainer) return;
+        boardContainer.innerHTML = '';
+        const winLineIndices = getWinLine(board);
+        for (let i = 0; i < board.length; i++) {
+            const val = board[i];
+            const cellDiv = document.createElement('div');
+            cellDiv.classList.add('cell');
+            if (val) {
+                cellDiv.classList.add('taken');
+                if (val === 'X') cellDiv.classList.add('x-cell');
+                else cellDiv.classList.add('o-cell');
+            }
+            if (winLineIndices && winLineIndices.includes(i)) {
+                cellDiv.classList.add('win-cell');
+            }
+            cellDiv.textContent = val || '';
+            if (!val && !gameOver) {
+                cellDiv.onclick = () => humanClick(i);
+            } else {
+                cellDiv.onclick = null;
+            }
+            boardContainer.appendChild(cellDiv);
+        }
+    }
+
+    // lógica de movimiento (central)
+    function makeMove(index, player) {
+        if (gameOver) return false;
+        if (board[index] !== null) return false;
+        if (player !== currentPlayer) return false;
+
+        // aplicar movimiento
+        board[index] = player;
+        const winner = getWinner(board);
+        const full = isBoardFull(board);
+
+        if (winner) {
+            gameOver = true;
+            scores[winner]++;
+            updateScoreUI();
+            renderBoard();
+            updateStatus(`✨ ¡${winner} GANA! ✨`, 'badge-win');
+            return true;
+        } else if (full) {
+            gameOver = true;
+            scores.draw++;
+            updateScoreUI();
+            renderBoard();
+            updateStatus(`🤝 ¡EMPATE! 🤝`, 'badge-draw');
+            return true;
+        } else {
+            // cambiar turno
+            currentPlayer = (currentPlayer === 'X' ? 'O' : 'X');
+            renderBoard();
+            updateStatus(`🎲 Turno de ${currentPlayer}`, 'badge-playing');
+            return true;
+        }
+    }
+
+    // Acción del humano (click)
+    function humanClick(index) {
+        if (gameOver) return;
+        if (mode === 'ai' && currentPlayer !== humanPlayer) return;
+        if (board[index] !== null) return;
+        makeMove(index, currentPlayer);
+        // si después del movimiento el juego no terminó y estamos en modo IA y ahora es turno de la IA
+        if (!gameOver && mode === 'ai' && currentPlayer !== humanPlayer) {
+            setTimeout(() => aiMove(), 280);
+        }
+    }
+
+    // ---------- ALGORITMO MINIMAX CON PODA ALFA-BETA ----------
+    function getCurrentPlayerFromBoard(b) {
+        const xCount = b.filter(v => v === 'X').length;
+        const oCount = b.filter(v => v === 'O').length;
+        return xCount <= oCount ? 'X' : 'O';
+    }
+
+    function actionsFromBoard(b) {
+        const acts = [];
+        for (let i = 0; i < b.length; i++) {
+            if (b[i] === null) acts.push(i);
+        }
+        return acts;
+    }
+
+    function resultBoard(b, action) {
+        const newBoard = [...b];
+        const turn = getCurrentPlayerFromBoard(b);
+        newBoard[action] = turn;
+        return newBoard;
+    }
+
+    function isTerminal(b) {
+        return !!getWinner(b) || isBoardFull(b);
+    }
+
+    function utilityValue(b) {
+        const win = getWinner(b);
+        if (win === 'X') return 10;
+        if (win === 'O') return -10;
+        return 0;
+    }
+
+    // función evaluación heurística para profundidad limitada (media)
+    function evaluateHeuristic(b) {
+        let score = 0;
+        for (const line of WIN_LINES) {
+            const vals = line.map(i => b[i]);
+            const xCount = vals.filter(v => v === 'X').length;
+            const oCount = vals.filter(v => v === 'O').length;
+            if (xCount > 0 && oCount === 0) {
+                if (xCount === 2) score += 8;
+                else if (xCount === 1) score += 2;
+            }
+            if (oCount > 0 && xCount === 0) {
+                if (oCount === 2) score -= 8;
+                else if (oCount === 1) score -= 2;
+            }
+        }
+        // centralidad bonus
+        if (b[4] === 'X') score += 2;
+        if (b[4] === 'O') score -= 2;
+        return score;
+    }
+
+    function minimaxAlphaBeta(boardState, alpha, beta, depth, isMaximizing, stats, maxDepthLimit = null) {
+        stats.nodes++;
+        // si es terminal o se alcanza profundidad límite
+        if (isTerminal(boardState)) {
+            return { score: utilityValue(boardState), bestAction: null };
+        }
+        if (maxDepthLimit !== null && depth >= maxDepthLimit) {
+            return { score: evaluateHeuristic(boardState), bestAction: null };
+        }
+
+        const possibleActions = actionsFromBoard(boardState);
+        if (possibleActions.length === 0) return { score: 0, bestAction: null };
+
+        if (isMaximizing) {
+            let maxEval = -Infinity;
+            let bestAct = possibleActions[0];
+            for (const act of possibleActions) {
+                const newState = resultBoard(boardState, act);
+                const evalResult = minimaxAlphaBeta(newState, alpha, beta, depth + 1, false, stats, maxDepthLimit);
+                let evalScore = evalResult.score;
+                if (evalScore > maxEval) {
+                    maxEval = evalScore;
+                    bestAct = act;
+                }
+                alpha = Math.max(alpha, evalScore);
+                if (beta <= alpha) {
+                    stats.pruned++;
+                    break;
+                }
+            }
+            return { score: maxEval, bestAction: bestAct };
+        } else {
+            let minEval = Infinity;
+            let bestAct = possibleActions[0];
+            for (const act of possibleActions) {
+                const newState = resultBoard(boardState, act);
+                const evalResult = minimaxAlphaBeta(newState, alpha, beta, depth + 1, true, stats, maxDepthLimit);
+                let evalScore = evalResult.score;
+                if (evalScore < minEval) {
+                    minEval = evalScore;
+                    bestAct = act;
+                }
+                beta = Math.min(beta, evalScore);
+                if (beta <= alpha) {
+                    stats.pruned++;
+                    break;
+                }
+            }
+            return { score: minEval, bestAction: bestAct };
+        }
+    }
+
+    // Movimiento de IA unificado
+    async function aiMove() {
+        if (gameOver) return;
+        if (mode !== 'ai') return;
+        const aiPlayer = (humanPlayer === 'X') ? 'O' : 'X';
+        if (currentPlayer !== aiPlayer) return;
+        
+        const difficulty = document.getElementById('diffSel').value;
+        const possibleMoves = actionsFromBoard(board);
+        if (possibleMoves.length === 0) return;
+
+        let selectedMove = null;
+        const statsCollector = { nodes: 0, pruned: 0 };
+
+        if (difficulty === 'easy') {
+            const randomIndex = Math.floor(Math.random() * possibleMoves.length);
+            selectedMove = possibleMoves[randomIndex];
+            mmInfoDiv.innerHTML = `🍃 <b>Modo Fácil:</b> movimiento aleatorio.<br>📊 Tablero libre: ${possibleMoves.length} opciones.`;
+        } 
+        else if (difficulty === 'medium') {
+            // 50% minimax con profundidad 4, 50% aleatorio
+            const useMinimax = Math.random() < 0.5;
+            if (useMinimax && possibleMoves.length > 0) {
+                const maximizing = (aiPlayer === 'X');
+                const start = performance.now();
+                const resultMM = minimaxAlphaBeta(board, -Infinity, Infinity, 0, maximizing, statsCollector, 4);
+                const elapsed = (performance.now() - start).toFixed(1);
+                selectedMove = resultMM.bestAction !== null ? resultMM.bestAction : possibleMoves[0];
+                mmInfoDiv.innerHTML = `⚙️ <b>Modo Medio (Minimax prof.4)</b><br>🔍 Nodos: ${statsCollector.nodes} | ✂️ Podas: ${statsCollector.pruned}<br>🎯 Movimiento: ${selectedMove} | Score: ${resultMM.score.toFixed(1)} | ⏱️ ${elapsed}ms`;
+            } else {
+                selectedMove = possibleMoves[Math.floor(Math.random() * possibleMoves.length)];
+                mmInfoDiv.innerHTML = `⚙️ <b>Modo Medio (aleatorio)</b><br>🎲 Decisión aleatoria entre ${possibleMoves.length} movimientos.`;
+            }
+        } 
+        else { // hard -> minimax completo profundidad 9
+            const maximizing = (aiPlayer === 'X');
+            const startTime = performance.now();
+            const fullResult = minimaxAlphaBeta(board, -Infinity, Infinity, 0, maximizing, statsCollector, null);
+            const elapsedMs = (performance.now() - startTime).toFixed(2);
+            selectedMove = fullResult.bestAction !== null ? fullResult.bestAction : possibleMoves[0];
+            mmInfoDiv.innerHTML = `🧠 <b>MINIMAX COMPLETO + PODA</b><br>📈 Nodos explorados: <b>${statsCollector.nodes}</b> &nbsp;|&nbsp;✂️ Podas: <b>${statsCollector.pruned}</b><br>🎯 Celda elegida: <b>${selectedMove}</b> &nbsp;|&nbsp; Valoración: <b>${fullResult.score}</b><br>⏱️ Tiempo: <b>${elapsedMs} ms</b>`;
+        }
+
+        if (selectedMove !== undefined && selectedMove !== null && !gameOver && board[selectedMove] === null) {
+            makeMove(selectedMove, aiPlayer);
+            // después del movimiento si el juego sigue y el humano debe jugar no se hace nada extra.
+            if (!gameOver && mode === 'ai' && currentPlayer === humanPlayer) {
+                // todo bien, esperamos click humano
+            }
+        } else if (!gameOver && possibleMoves.length > 0) {
+            // fallback: primer movimiento disponible
+            selectedMove = possibleMoves[0];
+            if (board[selectedMove] === null) makeMove(selectedMove, aiPlayer);
+        }
+    }
+
+    // ---------- FUNCIONES DE REINICIO Y CAMBIO DE MODO ----------
+    function resetGame() {
+        board = Array(9).fill(null);
+        gameOver = false;
+        // recuperar ficha humana desde selector
+        const playerSelect = document.getElementById('playerSel');
+        if (playerSelect) humanPlayer = playerSelect.value;
+        else humanPlayer = 'X';
+        currentPlayer = 'X';
+        
+        renderBoard();
+        updateStatus(`Turno de X`, 'badge-playing');
+        mmInfoDiv.innerHTML = '🔄 Partida reiniciada. Esperando movimiento...';
+        
+        if (mode === 'ai' && currentPlayer !== humanPlayer) {
+            setTimeout(() => aiMove(), 400);
+        }
+    }
+
+    function resetScores() {
+        scores = { X: 0, O: 0, draw: 0 };
+        updateScoreUI();
+        resetGame();
+    }
+
+    function setMode(newMode) {
+        mode = newMode;
+        const btnAI = document.getElementById('btnVsAI');
+        const btnPVP = document.getElementById('btnVsP');
+        if (btnAI && btnPVP) {
+            if (mode === 'ai') {
+                btnAI.classList.add('active');
+                btnPVP.classList.remove('active');
+            } else {
+                btnPVP.classList.add('active');
+                btnAI.classList.remove('active');
+            }
+        }
+        const diffControls = document.getElementById('diffRow');
+        if (diffControls) diffControls.style.display = mode === 'ai' ? 'flex' : 'none';
+        resetGame();
+    }
+
+    // Eventos de carga y escucha para selectores
+    window.addEventListener('DOMContentLoaded', () => {
+        // inicializar puntajes
+        updateScoreUI();
+        setMode('ai');
+        // listener extra por si cambian select de dificultad/jugador
+        const diffSelect = document.getElementById('diffSel');
+        const playerSelect = document.getElementById('playerSel');
+        if (diffSelect) diffSelect.addEventListener('change', () => resetGame());
+        if (playerSelect) playerSelect.addEventListener('change', () => resetGame());
+        renderBoard();
+    });
+
+    // exponer globalmente funciones
+    window.setMode = setMode;
+    window.resetGame = resetGame;
+    window.resetScores = resetScores;
+    window.humanClick = humanClick;
+
+    // inicialización manual extra
+    initGame: {
+        scores = { X: 0, O: 0, draw: 0 };
+        board = Array(9).fill(null);
+        gameOver = false;
+        currentPlayer = 'X';
+        mode = 'ai';
+        humanPlayer = 'X';
+        updateScoreUI();
+        renderBoard();
+        updateStatus(`Turno de X`, 'badge-playing');
+        if (mode === 'ai' && currentPlayer !== humanPlayer) setTimeout(() => aiMove(), 300);
+    }
+</script>
+</body>
+</html>
